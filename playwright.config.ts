@@ -6,6 +6,9 @@ const browserChannel = process.env.CI ? undefined : 'msedge';
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
+  // 每个页面都会加载真实的 Phaser 粒子背景；限制并发，避免无 GPU 的浏览器互相抢占。
+  workers: 2,
+  timeout: 60_000,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],

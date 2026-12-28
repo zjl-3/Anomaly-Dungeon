@@ -8,14 +8,16 @@ vi.mock('../src/game/createCoverGame', () => ({
 }));
 
 describe('阶段 1 封面', () => {
-  it('呈现正式封面、玩法入口和游戏说明图标', () => {
+  it('只保留标题、进入按钮和游戏说明图标', () => {
     render(<App />);
 
     expect(screen.getByRole('heading', { name: '异象地牢' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '打开游戏说明' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /进入地牢/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /先看玩法/ })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('阶段 1 工程基线');
+    expect(screen.getByRole('button', { name: /开始游戏/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /先看玩法/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('PIXEL ROGUELITE')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('说明弹窗包含最新宝箱口径，并可用 Escape 关闭', async () => {
@@ -43,21 +45,20 @@ describe('阶段 1 封面', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole('button', { name: /先看玩法/ }));
+    await user.click(screen.getByRole('button', { name: '打开游戏说明' }));
     const dialog = screen.getByRole('dialog', { name: '勇者手册' });
     await user.click(within(dialog).getByRole('button', { name: '记住了' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('当前为阶段 1 工程基线');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('阶段 1 的入口按钮明确提示战斗将在阶段 2 接入', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole('button', { name: /进入地牢/ }));
+    await user.click(screen.getByRole('button', { name: /开始游戏/ }));
 
-    expect(screen.getByRole('status')).toHaveTextContent('阶段 1 已送达');
-    expect(screen.getByRole('status')).toHaveTextContent('阶段 2 接入');
+    expect(screen.getByRole('status')).toHaveTextContent('地牢入口将在阶段 2 开启');
   });
 });

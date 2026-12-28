@@ -9,7 +9,7 @@
 ## 当前进度
 
 - [x] Vite 8 + React 19 + TypeScript + Phaser 3 工程骨架
-- [x] 正式封面、响应式布局与像素勇者冲刺预览
+- [x] 正式封面：原创像素地牢主视觉、粗描边标题、极简入口与 Phaser 粒子背景
 - [x] 从封面说明图标打开的「勇者手册」玩法弹窗
 - [x] 设计基线、素材计划与阶段计划
 - [x] ESLint、Prettier、TypeScript strict、Vitest、Playwright
@@ -63,7 +63,7 @@ npm run dev
 
 ```text
 src/
-  components/       React 封面、勇者手册、冲刺预览组件
+  components/       React 地牢主视觉、封面与勇者手册组件
   game/             Phaser 封面场景与入口
   styles/           基础、封面、说明弹窗样式
 tests/
