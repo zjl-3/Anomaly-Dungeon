@@ -44,7 +44,7 @@ const HELP_SECTIONS = [
     title: '五个王座，三重形态',
     accent: 'pink',
     lines: [
-      '深渊、虚空、混沌、永夜与无名者，各有独立地牢风貌。',
+      '完整版五座王座各有独立地牢风貌；阶段 2 先开放「深渊之主」。',
       '每个 Boss 都会随血量切换阶段，外观与招式一起改变。',
       '每次通关都有特殊机制三选一，可升级或替换已有机制。',
     ],
@@ -146,7 +146,7 @@ export function HelpDialog({ onClose }: HelpDialogProps) {
         <footer className="help-panel__footer">
           <p>
             <span className="help-panel__spark" aria-hidden />
-            当前开放：封面与玩法说明 · 战斗将在阶段 2 接入
+            阶段 2 试玩：深渊熔窟 · 8 种异象 · 3 种特殊机制
           </p>
           <button type="button" className="help-panel__confirm" onClick={onClose}>
             记住了

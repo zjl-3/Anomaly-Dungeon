@@ -6,6 +6,9 @@ import App from '../src/App';
 vi.mock('../src/game/createCoverGame', () => ({
   createCoverGame: vi.fn(),
 }));
+vi.mock('../src/game/createDungeonGame', () => ({
+  createDungeonGame: vi.fn(() => ({ destroy: vi.fn() })),
+}));
 
 describe('阶段 1 封面', () => {
   it('只保留标题、进入按钮和游戏说明图标', () => {
@@ -17,7 +20,6 @@ describe('阶段 1 封面', () => {
     expect(screen.getAllByRole('button')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /先看玩法/ })).not.toBeInTheDocument();
     expect(screen.queryByText('PIXEL ROGUELITE')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('说明弹窗包含最新宝箱口径，并可用 Escape 关闭', async () => {
@@ -50,15 +52,17 @@ describe('阶段 1 封面', () => {
     await user.click(within(dialog).getByRole('button', { name: '记住了' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.getByRole('button', { name: '打开游戏说明' })).toHaveFocus();
   });
 
-  it('阶段 1 的入口按钮明确提示战斗将在阶段 2 接入', async () => {
+  it('点击开始游戏后进入带冲刺进度条的过渡画面', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(screen.getByRole('button', { name: /开始游戏/ }));
 
-    expect(screen.getByRole('status')).toHaveTextContent('地牢入口将在阶段 2 开启');
+    expect(await screen.findByTestId('game-screen')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('第 1 间');
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
 });

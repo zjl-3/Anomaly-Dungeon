@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('封面、说明弹窗与阶段提示在浏览器中可用', async ({ page }) => {
+test('封面与说明弹窗在浏览器中可用', async ({ page }) => {
   await page.goto('./');
 
   await expect(page).toHaveTitle(/异象地牢/);
@@ -8,7 +8,7 @@ test('封面、说明弹窗与阶段提示在浏览器中可用', async ({ page 
   await expect(page.getByRole('button', { name: '打开游戏说明' })).toBeVisible();
   await expect(page.getByRole('button', { name: /开始游戏/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /先看玩法/ })).toHaveCount(0);
-  await expect(page.locator('main button')).toHaveCount(1);
+  await expect(page.getByRole('button')).toHaveCount(2);
 
   await page.getByRole('button', { name: '打开游戏说明' }).click();
 
@@ -19,9 +19,6 @@ test('封面、说明弹窗与阶段提示在浏览器中可用', async ({ page 
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-
-  await page.getByRole('button', { name: /开始游戏/ }).click();
-  await expect(page.getByRole('status')).toContainText('地牢入口将在阶段 2 开启');
 
   const hasHorizontalOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1,

@@ -1,14 +1,12 @@
-import { useState } from 'react';
 import { CoverBackdrop } from './CoverBackdrop';
 import { TitleArtwork } from './TitleArtwork';
 
 interface CoverScreenProps {
   onOpenHelp: () => void;
+  onStart: () => void;
 }
 
-export function CoverScreen({ onOpenHelp }: CoverScreenProps) {
-  const [entranceNotice, setEntranceNotice] = useState(false);
-
+export function CoverScreen({ onOpenHelp, onStart }: CoverScreenProps) {
   return (
     <div className="title-screen">
       <TitleArtwork />
@@ -48,28 +46,15 @@ export function CoverScreen({ onOpenHelp }: CoverScreenProps) {
         <span aria-hidden>?</span>
       </button>
 
-      <main className="title-actions">
-        <button
-          type="button"
-          className="primary-button"
-          onClick={() => setEntranceNotice(true)}
-          aria-describedby="entrance-note"
-        >
+      <div className="title-actions">
+        <button type="button" className="primary-button" onClick={onStart}>
           <span>开始游戏</span>
           <i aria-hidden>▸</i>
         </button>
-
-        <p
-          id="entrance-note"
-          className={`entrance-toast${entranceNotice ? ' is-visible' : ''}`}
-          role="status"
-        >
-          {entranceNotice ? '地牢入口将在阶段 2 开启' : ''}
-        </p>
-      </main>
+      </div>
 
       <span className="title-screen__build" aria-hidden>
-        V0.1.0
+        V0.2.0
       </span>
     </div>
   );
