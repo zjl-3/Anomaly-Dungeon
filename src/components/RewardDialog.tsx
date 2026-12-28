@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { AnomalyChoiceView, ChoiceView, SpecialChoiceView } from '../game/core/adventure';
+import { gameAudio } from '../game/audio';
 
 interface RewardDialogProps {
   kind: 'anomaly' | 'special';
@@ -22,12 +23,14 @@ export function RewardDialog({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        gameAudio.trigger('ui');
         setSelectedId(null);
         return;
       }
       if (event.key >= '1' && event.key <= String(Math.min(3, choices.length))) {
         const choice = choices[Number(event.key) - 1];
         if (choice) {
+          gameAudio.trigger('select');
           setSelectedId((current) => (current === choice.id ? null : choice.id));
         }
       }
@@ -37,6 +40,7 @@ export function RewardDialog({
   }, [choices]);
 
   function toggleChoice(id: string) {
+    gameAudio.trigger('select');
     setSelectedId((current) => (current === id ? null : id));
   }
 
@@ -50,9 +54,10 @@ export function RewardDialog({
   const isAnomaly = kind === 'anomaly';
   const title = isAnomaly ? '异象宝箱' : '特殊机制宝箱';
   const kicker = isAnomaly ? 'ANOMALY CHEST' : 'SPECIAL CACHE';
+  const choiceLabel = choices.length === 2 ? '二选一' : '三选一';
   const subtitle = isAnomaly
-    ? '三件异象择一，选中后仍可取消。'
-    : '三件特殊机制择一，可以升级，也可以换掉当前机制。';
+    ? `${choices.length} 件异象择一，选中后仍可取消。`
+    : `${choices.length} 件特殊机制择一，可以升级，也可以换掉当前机制。`;
 
   return (
     <div className="reward-layer">
@@ -65,7 +70,9 @@ export function RewardDialog({
       >
         <header className="reward-header">
           <div>
-            <p className="reward-kicker">{kicker} / 三选一</p>
+            <p className="reward-kicker">
+              {kicker} / {choiceLabel}
+            </p>
             <h2 id="reward-dialog-title">{title}</h2>
             <p className="reward-subtitle">{subtitle}</p>
           </div>
@@ -83,7 +90,7 @@ export function RewardDialog({
         ) : null}
 
         <div
-          className="reward-grid"
+          className={`reward-grid${choices.length === 2 ? ' reward-grid--two' : ''}`}
           role="group"
           aria-label={`选择一件${isAnomaly ? '异象' : '特殊机制'}`}
         >
@@ -120,6 +127,9 @@ export function RewardDialog({
                 <span className="reward-card__index" aria-hidden>
                   0{index + 1}
                 </span>
+                {isAnomaly && anomalyChoice.danger ? (
+                  <span className="reward-card__danger">危险牌</span>
+                ) : null}
                 <span className="reward-card__check" aria-hidden>
                   ✓
                 </span>

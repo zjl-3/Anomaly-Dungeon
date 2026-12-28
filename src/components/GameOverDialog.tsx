@@ -37,6 +37,10 @@ export function GameOverDialog({ stats, onRetry, onExit }: GameOverDialogProps) 
             <dd>{stats.anomalyCount}</dd>
           </div>
           <div>
+            <dt>诅咒</dt>
+            <dd>{stats.curseCount}</dd>
+          </div>
+          <div>
             <dt>特殊机制</dt>
             <dd>{stats.specialName ?? '无'}</dd>
           </div>

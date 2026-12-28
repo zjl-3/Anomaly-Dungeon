@@ -54,7 +54,7 @@ export function CoverScreen({ onOpenHelp, onStart }: CoverScreenProps) {
       </div>
 
       <span className="title-screen__build" aria-hidden>
-        V0.2.1
+        V0.3.0
       </span>
     </div>
   );

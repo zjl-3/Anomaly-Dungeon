@@ -31,6 +31,8 @@ function defeatAll(battle: Battle) {
 }
 
 function moveEnemiesToFarCorner(battle: Battle) {
+  // 破障晶壁会挡住测试中的直线冲刺；机制测试只关心冲刺与折返本身。
+  battle.breakables = [];
   battle.enemies.forEach((enemy, index) => {
     enemy.x = ARENA.right - 28 - index * 26;
     enemy.y = ARENA.bottom - 24;

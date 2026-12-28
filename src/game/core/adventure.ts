@@ -1,18 +1,22 @@
 import {
   ANOMALIES,
   ANOMALY_IDS,
+  CURSE_IDS,
   SPECIAL_IDS,
   SPECIALS,
   STARTER_ANOMALY_IDS,
   SYNERGIES,
   type AnomalyId,
+  type CurseId,
   type SpecialId,
 } from './content';
 import {
   Battle,
+  addCurse,
   anomalyLevel,
   estimatePower,
   getActiveSynergies,
+  hasCurse,
   type RunState,
   createRun,
 } from './battle';
@@ -32,6 +36,7 @@ export interface AnomalyChoiceView {
   levelBefore: number;
   levelAfter: number;
   synergyHint: string | null;
+  danger: boolean;
 }
 
 export interface SpecialChoiceView {
@@ -54,6 +59,7 @@ export interface RunStats {
   cleared: number;
   kills: number;
   anomalyCount: number;
+  curseCount: number;
   specialName: string | null;
 }
 
@@ -64,6 +70,7 @@ export interface AdventureSnapshot {
   choices: ChoiceView[];
   specialName: string | null;
   specialLevel: number;
+  curses: CurseId[];
   stats: RunStats | null;
 }
 
@@ -100,6 +107,17 @@ export class Adventure {
   enterNextRoom(): boolean {
     if (this.phase !== 'transition') return false;
     const room = this.pendingRoom;
+    this.run.tempPenalty = null;
+    if (
+      room > 1 &&
+      hasCurse(this.run, 'echoCurse') &&
+      Object.values(this.run.anomalies).some((level) => (level ?? 0) > 0)
+    ) {
+      const owned = ANOMALY_IDS.filter((id) => anomalyLevel(this.run, id) > 0);
+      if (owned.length > 0) {
+        this.run.tempPenalty = { id: this.rng.pick(owned), room };
+      }
+    }
     this.battle = new Battle(this.run, room, this.rng, estimatePower(this.run));
     this.phase = 'playing';
     this.emit();
@@ -118,6 +136,7 @@ export class Adventure {
       return;
     }
     if (this.battle.outcome === 'chest' && this.phase === 'playing') {
+      this.run.tempPenalty = null;
       this.phase = 'chest';
       this.emit();
     }
@@ -173,6 +192,11 @@ export class Adventure {
     if (current >= maxLevel) return false;
 
     this.run.anomalies[id] = current + 1;
+    this.run.dryPicks = ANOMALIES[id].output ? 0 : this.run.dryPicks + 1;
+    if (id === 'glass') {
+      this.run.maxHp = 1;
+      this.run.hp = 1;
+    }
     this.finishReward();
     return true;
   }
@@ -185,6 +209,17 @@ export class Adventure {
       this.run.special.level += 1;
     } else {
       this.run.special = { id, level: 1 };
+    }
+
+    if (id === 'global') {
+      const level = this.run.special.level;
+      const curseCount = [0, 4, 3, 2, 1][level] ?? 0;
+      const available = this.rng.shuffle(
+        CURSE_IDS.filter((curse) => !this.run.curses.includes(curse)),
+      );
+      for (const curse of available.slice(0, curseCount)) {
+        addCurse(this.run, curse);
+      }
     }
 
     this.finishReward();
@@ -209,13 +244,27 @@ export class Adventure {
       (id) => anomalyLevel(this.run, id) < ANOMALIES[id].maxLevel,
     );
     const shuffled = this.rng.shuffle(eligible);
+    const count = hasCurse(this.run, 'greed') ? 2 : 3;
 
-    if (this.run.room === 1) {
+    if (this.run.room <= 4) {
       const starters = shuffled.filter((id) => STARTER_ANOMALY_IDS.includes(id));
       const rest = shuffled.filter((id) => !STARTER_ANOMALY_IDS.includes(id));
-      return [...starters, ...rest].slice(0, 3);
+      const early = [...starters, ...rest].slice(0, count);
+      return this.ensureOutputChoice(early, eligible);
     }
-    return shuffled.slice(0, 3);
+    return this.ensureOutputChoice(shuffled.slice(0, count), eligible);
+  }
+
+  private ensureOutputChoice(choices: AnomalyId[], eligible: AnomalyId[]): AnomalyId[] {
+    const needsOutput = this.run.room <= 4 || this.run.dryPicks >= 2;
+    if (!needsOutput || choices.some((id) => ANOMALIES[id].output) || choices.length === 0) {
+      return choices;
+    }
+    const outputs = eligible.filter((id) => ANOMALIES[id].output && !choices.includes(id));
+    if (outputs.length === 0) return choices;
+    const replacement = choices[choices.length - 1];
+    const fallback = this.rng.pick(outputs);
+    return choices.map((id) => (id === replacement ? fallback : id));
   }
 
   private rollSpecialChoices(): SpecialId[] {
@@ -252,6 +301,7 @@ export class Adventure {
             kills: this.run.kills,
             anomalyCount: Object.values(this.run.anomalies).filter((level) => level && level > 0)
               .length,
+            curseCount: this.run.curses.length,
             specialName: this.run.special ? SPECIALS[this.run.special.id].name : null,
           }
         : null;
@@ -263,6 +313,7 @@ export class Adventure {
       choices,
       specialName: this.run.special ? SPECIALS[this.run.special.id].name : null,
       specialLevel: this.run.special?.level ?? 0,
+      curses: [...this.run.curses],
       stats,
     };
   }
@@ -288,6 +339,7 @@ export class Adventure {
       intent: levelBefore > 0 ? 'upgrade' : 'new',
       levelBefore,
       levelAfter,
+      danger: definition.danger,
       synergyHint:
         unlocked.length > 0
           ? `新联动：${unlocked.map((synergyId) => SYNERGIES[synergyId].name).join('、')}`

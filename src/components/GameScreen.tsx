@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Adventure } from '../game/core/adventure';
 import type { AnomalyId, SpecialId } from '../game/core/content';
+import { gameAudio } from '../game/audio';
 import { DashTransition } from './DashTransition';
 import { GameOverDialog } from './GameOverDialog';
 import { RewardDialog } from './RewardDialog';
@@ -27,6 +28,12 @@ export function GameScreen({ onExit, onRetry }: GameScreenProps) {
   const ui = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const stageRef = useRef<HTMLDivElement>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [muted, setMuted] = useState(gameAudio.isMuted);
+
+  useEffect(() => {
+    gameAudio.start();
+    return () => gameAudio.stop();
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -79,14 +86,18 @@ export function GameScreen({ onExit, onRetry }: GameScreenProps) {
 
   const confirmAnomaly = useCallback(
     (id: string) => {
-      session.chooseAnomaly(id as AnomalyId);
+      if (session.chooseAnomaly(id as AnomalyId)) {
+        gameAudio.trigger('reward');
+      }
     },
     [session],
   );
 
   const confirmSpecial = useCallback(
     (id: string) => {
-      session.chooseSpecial(id as SpecialId);
+      if (session.chooseSpecial(id as SpecialId)) {
+        gameAudio.trigger('reward');
+      }
     },
     [session],
   );
@@ -96,6 +107,31 @@ export function GameScreen({ onExit, onRetry }: GameScreenProps) {
   return (
     <div className="game-screen" data-testid="game-screen">
       <div ref={stageRef} className="game-screen__stage" aria-label="异象地牢战斗画面" />
+
+      <button
+        type="button"
+        className="sound-toggle"
+        aria-label={muted ? '开启声音' : '关闭声音'}
+        aria-pressed={muted}
+        onClick={() => {
+          const next = !muted;
+          gameAudio.setMuted(next);
+          setMuted(next);
+          if (!next) gameAudio.trigger('ui');
+        }}
+      >
+        <span aria-hidden>{muted ? '×' : '♪'}</span>
+      </button>
+
+      <div className="rotate-hint" aria-hidden="true">
+        <span className="rotate-hint__phone" />
+        <strong>请将手机横过来</strong>
+        <p>横屏会自动铺满战斗画面</p>
+      </div>
+
+      {ui.curses.includes('vignette') ? (
+        <div className="game-screen__vignette" aria-hidden />
+      ) : null}
 
       {ui.phase === 'transition' ? (
         <DashTransition

@@ -16,6 +16,7 @@ const anomalyChoices: AnomalyChoiceView[] = [
     levelBefore: 0,
     levelAfter: 1,
     synergyHint: null,
+    danger: false,
   },
   {
     id: 'burst',
@@ -28,6 +29,7 @@ const anomalyChoices: AnomalyChoiceView[] = [
     levelBefore: 0,
     levelAfter: 1,
     synergyHint: null,
+    danger: false,
   },
   {
     id: 'double',
@@ -40,6 +42,7 @@ const anomalyChoices: AnomalyChoiceView[] = [
     levelBefore: 1,
     levelAfter: 2,
     synergyHint: null,
+    danger: false,
   },
 ];
 

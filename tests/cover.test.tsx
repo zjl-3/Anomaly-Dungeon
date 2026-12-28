@@ -32,9 +32,9 @@ describe('阶段 1 封面', () => {
     const dialog = screen.getByRole('dialog', { name: '勇者手册' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(within(dialog).getByText('清关 → 开箱 → 三选一')).toBeInTheDocument();
-    expect(within(dialog).getByText(/开启后从三个异象中选一个/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/击败后出现特殊机制宝箱/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/可升级或替换已有机制/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/开启后通常从三个异象中选一个/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/特殊机制宝箱，可升级或替换当前机制/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/五类特殊机制/)).toBeInTheDocument();
     expect(within(dialog).getByText(/取消，再按确定/)).toBeInTheDocument();
 
     await user.keyboard('{Escape}');

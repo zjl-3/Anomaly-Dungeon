@@ -15,7 +15,7 @@ test('封面与说明弹窗在浏览器中可用', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: '勇者手册' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('清关 → 开箱 → 三选一')).toBeVisible();
-  await expect(dialog.getByText(/可升级或替换已有机制/)).toBeVisible();
+  await expect(dialog.getByText(/五类特殊机制/)).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

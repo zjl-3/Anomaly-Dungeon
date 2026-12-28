@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { CoverScreen } from './components/CoverScreen';
 import { GameScreen } from './components/GameScreen';
 import { HelpDialog } from './components/HelpDialog';
+import { gameAudio } from './game/audio';
 
 export default function App() {
   const [view, setView] = useState<'cover' | 'game'>('cover');
@@ -10,6 +11,7 @@ export default function App() {
   const openHelp = useCallback(() => setHelpOpen(true), []);
   const closeHelp = useCallback(() => setHelpOpen(false), []);
   const startGame = useCallback(() => {
+    gameAudio.unlock();
     setRunId((current) => current + 1);
     setHelpOpen(false);
     setView('game');
@@ -18,6 +20,7 @@ export default function App() {
     setView('cover');
   }, []);
   const retry = useCallback(() => {
+    gameAudio.unlock();
     setRunId((current) => current + 1);
   }, []);
 
