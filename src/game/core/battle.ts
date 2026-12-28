@@ -4,22 +4,24 @@ import type { Rng } from './rng';
 export const VIEW_WIDTH = 960;
 export const VIEW_HEIGHT = 540;
 export const ARENA = {
-  x: 80,
-  y: 100,
-  width: 800,
-  height: 400,
-  left: 120,
-  right: 840,
-  top: 140,
-  bottom: 460,
+  x: 32,
+  y: 96,
+  width: 896,
+  height: 416,
+  left: 64,
+  right: 896,
+  top: 128,
+  bottom: 480,
   centerX: 480,
-  centerY: 300,
+  centerY: 304,
 } as const;
 
 export const PLAYER_SPEED = 190;
 export const DASH_TIME = 0.13;
-export const DASH_DISTANCE = 150;
+export const DASH_DISTANCE = 180;
 export const DASH_COOLDOWN = 0.6;
+// 主动冲刺结束后的保护时间；派生冲刺不会获得这段保护。
+export const DASH_GRACE_TIME = 1;
 export const ECHO_DELAY = 0.25;
 export const CLEAR_DELAY = 0.45;
 const INVULN_AFTER_HIT = 1;
@@ -596,7 +598,10 @@ export class Battle {
     player.dashStartY = player.y;
     player.dashKind = kind;
     player.dashHitIds = [];
-    player.invuln = Math.max(player.invuln, kind === 'manual' ? DASH_TIME + 0.06 : DERIVED_IFRAME);
+    player.invuln = Math.max(
+      player.invuln,
+      kind === 'manual' ? DASH_TIME + DASH_GRACE_TIME : DERIVED_IFRAME,
+    );
     this.fx.push({ kind: 'dash', x: player.x, y: player.y, color: kind });
   }
 

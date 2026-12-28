@@ -4,6 +4,8 @@ import {
   ARENA,
   Battle,
   createRun,
+  DASH_DISTANCE,
+  DASH_GRACE_TIME,
   estimatePower,
   getDashDistance,
   getPlayerHitDamage,
@@ -79,7 +81,7 @@ describe('Adventure 核心循环', () => {
 
     advance(adventure, 0.2);
 
-    expect(player.x).toBeGreaterThan(340);
+    expect(player.x).toBeCloseTo(ARENA.left + 96 + DASH_DISTANCE, 0);
     expect(target.hp).toBeLessThan(3);
 
     advance(adventure, 0.6);
@@ -275,6 +277,11 @@ describe('创建初始 Run', () => {
     expect(run.anomalies).toEqual({});
     expect(run.special).toBeNull();
   });
+
+  it('可用战斗内场比初版更大，给弹幕留出走位空间', () => {
+    expect(ARENA.right - ARENA.left).toBeGreaterThan(720);
+    expect(ARENA.bottom - ARENA.top).toBeGreaterThan(320);
+  });
 });
 
 describe('特殊机制与联动', () => {
@@ -318,7 +325,7 @@ describe('特殊机制与联动', () => {
     run.anomalies.return = 1;
     run.anomalies.double = 1;
     run.anomalies.long = 1;
-    expect(getDashDistance(run)).toBeCloseTo(150 * 1.55 * 1.5, 5);
+    expect(getDashDistance(run)).toBeCloseTo(DASH_DISTANCE * 1.55 * 1.5, 5);
 
     const adventure = new Adventure(13, 1);
     Object.assign(adventure.run.anomalies, { echo: 1, return: 1 });
@@ -353,5 +360,25 @@ describe('特殊机制与联动', () => {
     advance(adventure, 0.2);
     expect(target.dead).toBe(true);
     expect(player.dashCharges).toBe(1);
+  });
+
+  it('主动冲刺结束后保留约一秒的保护时间', () => {
+    const adventure = new Adventure(15, 1);
+    adventure.enterNextRoom();
+    const battle = adventure.battle!;
+    moveEnemiesToFarCorner(battle);
+    const hitPlayer = (battle as unknown as { hitPlayer: (damage: number) => void }).hitPlayer.bind(
+      battle,
+    );
+    const startingHp = adventure.run.hp;
+
+    battle.tryDash(1, 0);
+    advance(adventure, 0.2);
+    hitPlayer(1);
+    expect(adventure.run.hp).toBe(startingHp);
+
+    advance(adventure, DASH_GRACE_TIME);
+    hitPlayer(1);
+    expect(adventure.run.hp).toBe(startingHp - 1);
   });
 });

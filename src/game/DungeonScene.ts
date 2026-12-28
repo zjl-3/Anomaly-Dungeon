@@ -42,6 +42,24 @@ const HERO_PALETTE: Record<string, string> = {
   b: '#286b91',
 };
 
+const HERO_SIDE_ROWS = [
+  '....hhhh....',
+  '...hhhhhh...',
+  '...hhhhkh...',
+  '...hhhhhhh..',
+  '....hhhhh...',
+  '..ccccccc...',
+  '.dccccccc...',
+  '.dccccccc...',
+  '..ccccccc...',
+  '...aaaaaa...',
+  '...cccccc...',
+  '...cc..cc...',
+  '..cc....cc..',
+  '..bb....bb..',
+  '.bbb....bbb.',
+] as const;
+
 const SLIME_ROWS = [
   '....qqqqqq....',
   '..qqhhhhhhqq..',
@@ -118,6 +136,11 @@ const ENEMY_TEXTURE: Record<Exclude<EnemyState['kind'], 'boss'>, string> = {
 };
 
 const PHASE_ROMAN = ['I', 'II', 'III'] as const;
+const ARENA_TILE = 32;
+const HINT_Y = 520;
+const TOUCH_DASH_X = 924;
+const TOUCH_DASH_Y = 482;
+const TOUCH_DASH_RADIUS = 33;
 
 interface PixCell {
   x: number;
@@ -330,6 +353,10 @@ export class DungeonScene extends Phaser.Scene {
   private keyE?: Phaser.Input.Keyboard.Key;
   private keyEnter?: Phaser.Input.Keyboard.Key;
 
+  private renderedBattle: Battle | null = null;
+  private heroLookX = 1;
+  private trailSequence = 0;
+  private lastTrailAt = -1;
   private trailPoints: Array<{
     x: number;
     y: number;
@@ -337,7 +364,6 @@ export class DungeonScene extends Phaser.Scene {
     maxLife: number;
     color: number;
   }> = [];
-  private renderedBattle: Battle | null = null;
   private joyPointerId: number | null = null;
   private joyOriginX = 0;
   private joyOriginY = 0;
@@ -354,7 +380,8 @@ export class DungeonScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
     this.touchHint = Boolean(this.sys.game.device.input.touch);
 
-    createSpriteTexture(this, 'hero', HERO_ROWS, HERO_PALETTE, 3);
+    createSpriteTexture(this, 'hero-front', HERO_ROWS, HERO_PALETTE, 3);
+    createSpriteTexture(this, 'hero-side', HERO_SIDE_ROWS, HERO_PALETTE, 3);
     createSpriteTexture(this, 'enemy-patrol', SLIME_ROWS, SLIME_PALETTE, 3);
     createSpriteTexture(this, 'enemy-shooter', SHOOTER_ROWS, SHOOTER_PALETTE, 3);
     createSpriteTexture(this, 'chest', CHEST_ROWS, CHEST_PALETTE, 3);
@@ -368,7 +395,7 @@ export class DungeonScene extends Phaser.Scene {
     this.trailGraphics = this.add.graphics().setDepth(4);
     this.hudGraphics = this.add.graphics().setDepth(100);
     this.joystickGraphics = this.add.graphics().setDepth(110);
-    this.hero = this.add.image(0, 0, 'hero').setDepth(20).setVisible(false);
+    this.hero = this.add.image(0, 0, 'hero-front').setDepth(20).setVisible(false);
 
     this.sparkEmitter = this.add.particles(0, 0, 'spark', {
       emitting: false,
@@ -439,9 +466,9 @@ export class DungeonScene extends Phaser.Scene {
       .setVisible(false);
 
     this.hintText = this.add
-      .text(VIEW_WIDTH / 2, 486, '', {
+      .text(VIEW_WIDTH / 2, HINT_Y, '', {
         ...base,
-        fontSize: '13px',
+        fontSize: '12px',
         color: '#aaa2c2',
         strokeThickness: 3,
       })
@@ -459,9 +486,9 @@ export class DungeonScene extends Phaser.Scene {
       .setDepth(101);
 
     this.dashButtonText = this.add
-      .text(900, 480, '冲', {
+      .text(TOUCH_DASH_X, TOUCH_DASH_Y, '冲', {
         ...base,
-        fontSize: '22px',
+        fontSize: '20px',
         fontStyle: 'bold',
         color: '#ffd166',
         strokeThickness: 4,
@@ -602,9 +629,9 @@ export class DungeonScene extends Phaser.Scene {
       return;
     }
 
-    this.updateTrail(currentBattle, dt);
     this.processFx(currentBattle);
     this.syncActors(currentBattle);
+    this.updateTrail(currentBattle, dt);
     this.updateHud(currentBattle);
     this.drawJoystick();
   }
@@ -661,16 +688,18 @@ export class DungeonScene extends Phaser.Scene {
     const floorA = bossRoom ? 0x25141e : 0x1a1325;
     const floorB = bossRoom ? 0x1d101a : 0x171020;
     const accent = bossRoom ? 0xd95f52 : 0x5b4090;
-    const tile = 40;
+    const tile = ARENA_TILE;
+    const cols = Math.round(ARENA.width / tile);
+    const rows = Math.round(ARENA.height / tile);
 
     g.fillStyle(0x06040d, 1).fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
-    g.fillStyle(0x08060f, 1).fillRect(0, 0, VIEW_WIDTH, 94);
-    g.fillStyle(0x31223f, 0.9).fillRect(0, 94, VIEW_WIDTH, 2);
+    g.fillStyle(0x08060f, 1).fillRect(0, 0, VIEW_WIDTH, ARENA.y - 2);
+    g.fillStyle(0x31223f, 0.9).fillRect(0, ARENA.y - 2, VIEW_WIDTH, 2);
 
     // subtle floor grid and border
-    for (let gy = 0; gy < 10; gy += 1) {
-      for (let gx = 0; gx < 20; gx += 1) {
-        const isBorder = gy === 0 || gy === 9 || gx === 0 || gx === 19;
+    for (let gy = 0; gy < rows; gy += 1) {
+      for (let gx = 0; gx < cols; gx += 1) {
+        const isBorder = gy === 0 || gy === rows - 1 || gx === 0 || gx === cols - 1;
         const px = ARENA.x + gx * tile;
         const py = ARENA.y + gy * tile;
         if (isBorder) {
@@ -682,8 +711,8 @@ export class DungeonScene extends Phaser.Scene {
           g.fillRect(px, py + tile - 3, tile, 3);
           if ((gx + gy) % 4 === 0) {
             g.fillStyle(accent, 0.38);
-            g.fillRect(px + 12, py + 17, 4, 4);
-            g.fillRect(px + 24, py + 23, 3, 3);
+            g.fillRect(px + 10, py + 14, 4, 4);
+            g.fillRect(px + 19, py + 19, 3, 3);
           }
         } else {
           g.fillStyle((gx + gy) % 2 === 0 ? floorA : floorB, 1);
@@ -693,46 +722,51 @@ export class DungeonScene extends Phaser.Scene {
           g.fillRect(px, py + tile - 1, tile, 1);
           if ((gx * 7 + gy * 11) % 13 === 0) {
             g.fillStyle(accent, bossRoom ? 0.45 : 0.22);
-            g.fillRect(px + 8, py + 12, 12, 2);
-            g.fillRect(px + 17, py + 14, 5, 2);
-            g.fillRect(px + 22, py + 12, 2, 4);
+            g.fillRect(px + 6, py + 9, 10, 2);
+            g.fillRect(px + 13, py + 11, 5, 2);
+            g.fillRect(px + 18, py + 9, 2, 4);
           }
           if ((gx * 5 + gy * 3) % 17 === 0) {
             g.fillStyle(accent, bossRoom ? 0.55 : 0.25);
-            g.fillRect(px + 28, py + 29, 3, 3);
+            g.fillRect(px + 23, py + 23, 3, 3);
           }
         }
       }
     }
 
     g.lineStyle(2, accent, 0.85);
-    g.strokeRect(ARENA.left - 2, ARENA.top - 2, 724, 324);
+    g.strokeRect(
+      ARENA.left - 2,
+      ARENA.top - 2,
+      ARENA.right - ARENA.left + 4,
+      ARENA.bottom - ARENA.top + 4,
+    );
 
     // four wall sconces
-    const torches = [160, 320, 640, 800];
+    const torches = [160, 328, 632, 800];
     for (const x of torches) {
-      g.fillStyle(0xff9e4d, 0.24).fillCircle(x, 116, 26);
-      g.fillStyle(0xffb04d, 0.85).fillRect(x - 4, 100, 8, 10);
-      g.fillStyle(0xffe08a, 0.95).fillRect(x - 2, 104, 4, 9);
-      g.fillStyle(0x392b50, 1).fillRect(x - 8, 112, 16, 4);
-      g.fillStyle(0x151022, 1).fillRect(x - 4, 116, 8, 18);
+      g.fillStyle(0xff9e4d, 0.24).fillCircle(x, ARENA.y + 16, 26);
+      g.fillStyle(0xffb04d, 0.85).fillRect(x - 4, ARENA.y + 2, 8, 10);
+      g.fillStyle(0xffe08a, 0.95).fillRect(x - 2, ARENA.y + 6, 4, 9);
+      g.fillStyle(0x392b50, 1).fillRect(x - 8, ARENA.y + 14, 16, 4);
+      g.fillStyle(0x151022, 1).fillRect(x - 4, ARENA.y + 18, 8, 12);
     }
 
     // floor-side torches for a warm floor edge
-    for (const x of [140, 820]) {
-      g.fillStyle(0xff854d, 0.18).fillCircle(x, 446, 24);
-      g.fillStyle(0xbd6c40, 0.9).fillRect(x - 4, 442, 8, 10);
-      g.fillStyle(0xffe08c, 0.85).fillRect(x - 2, 445, 4, 8);
+    for (const x of [ARENA.left + 20, ARENA.right - 20]) {
+      g.fillStyle(0xff854d, 0.18).fillCircle(x, ARENA.bottom - 14, 24);
+      g.fillStyle(0xbd6c40, 0.9).fillRect(x - 4, ARENA.bottom - 18, 8, 10);
+      g.fillStyle(0xffe08c, 0.85).fillRect(x - 2, ARENA.bottom - 15, 4, 8);
     }
 
     // corners
     g.fillStyle(0x0b0815, 1);
-    g.fillRect(0, 96, ARENA.x - 8, VIEW_HEIGHT - 96);
+    g.fillRect(0, ARENA.y, ARENA.x, VIEW_HEIGHT - ARENA.y);
     g.fillRect(
-      ARENA.x + ARENA.width + 8,
-      96,
-      VIEW_WIDTH - ARENA.x - ARENA.width - 8,
-      VIEW_HEIGHT - 96,
+      ARENA.x + ARENA.width,
+      ARENA.y,
+      VIEW_WIDTH - ARENA.x - ARENA.width,
+      VIEW_HEIGHT - ARENA.y,
     );
   }
 
@@ -743,8 +777,11 @@ export class DungeonScene extends Phaser.Scene {
     this.enemySprites.clear();
     this.bulletSprites.clear();
     this.mineSprites.clear();
+    this.trailSequence = 0;
+    this.lastTrailAt = -1;
     this.trailPoints = [];
     this.trailGraphics.clear();
+    this.heroLookX = 1;
     if (this.chestTween) {
       this.chestTween.remove();
       this.chestTween = null;
@@ -768,9 +805,20 @@ export class DungeonScene extends Phaser.Scene {
 
   private syncActors(battle: Battle): void {
     const player = battle.player;
+    const moving = Math.hypot(player.moveX, player.moveY) > 0.05 || player.dashTimer > 0;
+    if (moving) {
+      const strideX = player.dashTimer > 0 ? player.dashDirX : player.moveX;
+      if (Math.abs(strideX) > 0.1) {
+        this.heroLookX = strideX < 0 ? -1 : 1;
+      }
+    }
+    const heroTexture = moving ? 'hero-side' : 'hero-front';
+    if (this.hero.texture.key !== heroTexture) {
+      this.hero.setTexture(heroTexture);
+    }
     this.hero.setVisible(battle.outcome !== 'dead');
     this.hero.setPosition(Math.round(player.x), Math.round(player.y));
-    this.hero.setFlipX(player.facingX < 0);
+    this.hero.setFlipX(moving && this.heroLookX < 0);
     this.hero.setAlpha(player.invuln > 0 && Math.floor(battle.time * 18) % 2 === 0 ? 0.5 : 1);
 
     const livingIds = new Set(battle.enemies.map((enemy) => enemy.id));
@@ -875,49 +923,60 @@ export class DungeonScene extends Phaser.Scene {
       point.life -= dt;
     }
     this.trailPoints = this.trailPoints.filter((point) => point.life > 0);
-    if (player.dashTimer > 0) {
-      this.trailPoints.push({
-        x: player.x,
-        y: player.y,
-        life: 0.24,
-        maxLife: 0.24,
-        color: this.getTrailColor(battle),
-      });
-      if (this.trailPoints.length > 70) this.trailPoints.shift();
+
+    if (player.dashTimer > 0 && battle.time >= this.lastTrailAt + 0.018) {
+      const color = this.getTrailColor(battle, this.trailSequence);
+      if (color !== null) {
+        this.lastTrailAt = battle.time;
+        this.trailSequence += 1;
+        this.trailPoints.push({
+          x: Math.round(player.x),
+          y: Math.round(player.y),
+          life: 0.38,
+          maxLife: 0.38,
+          color,
+        });
+
+        const afterimage = this.add
+          .image(Math.round(player.x), Math.round(player.y), 'hero-side')
+          .setDepth(6)
+          .setFlipX(this.heroLookX < 0)
+          .setAlpha(0.45)
+          .setTint(color)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        this.tweens.add({
+          targets: afterimage,
+          alpha: 0,
+          scale: 1.1,
+          duration: 380,
+          ease: 'Cubic.easeOut',
+          onComplete: () => afterimage.destroy(),
+        });
+      }
     }
 
     this.trailGraphics.clear();
     for (const point of this.trailPoints) {
       const ratio = Math.max(0, point.life / point.maxLife);
-      this.trailGraphics.fillStyle(point.color, 0.55 * ratio);
-      this.trailGraphics.fillRect(Math.round(point.x - 6), Math.round(point.y - 5), 12, 12);
-      this.trailGraphics.fillStyle(0xffffff, 0.15 * ratio);
-      this.trailGraphics.fillRect(Math.round(point.x - 3), Math.round(point.y - 3), 5, 5);
+      this.trailGraphics.fillStyle(point.color, 0.2 * ratio);
+      this.trailGraphics.fillRect(point.x - 13, point.y - 16, 26, 32);
+      this.trailGraphics.fillStyle(point.color, 0.36 * ratio);
+      this.trailGraphics.fillRect(point.x - 7, point.y - 11, 14, 22);
+      this.trailGraphics.fillStyle(0xffffff, 0.12 * ratio);
+      this.trailGraphics.fillRect(point.x - 3, point.y - 6, 6, 12);
     }
   }
 
-  private getTrailColor(battle: Battle): number {
+  private getTrailColor(battle: Battle, sequence: number): number | null {
     const ids = ANOMALY_IDS.filter((id) => anomalyLevel(this.session.run, id) > 0);
-    if (ids.length === 0) return 0x60e3ff;
-    if (ids.length >= 6) {
-      const color = Phaser.Display.Color.HSVToRGB((((battle.time * 0.28) % 1) + 1) % 1, 0.72, 1);
+    if (ids.length === 0) return null;
+    if (ids.length >= 5) {
+      const hue = (((sequence * 0.16 + battle.time * 0.05) % 1) + 1) % 1;
+      const color = Phaser.Display.Color.HSVToRGB(hue, 0.72, 1);
       return color.color;
     }
-    let red = 0;
-    let green = 0;
-    let blue = 0;
-    for (const id of ids) {
-      const color = Phaser.Display.Color.HexStringToColor(ANOMALIES[id].color);
-      red += color.red;
-      green += color.green;
-      blue += color.blue;
-    }
-    const mixed = Phaser.Display.Color.GetColor(
-      Math.round(red / ids.length),
-      Math.round(green / ids.length),
-      Math.round(blue / ids.length),
-    );
-    return mixed;
+    const palette = ANOMALIES[ids[sequence % ids.length]];
+    return Phaser.Display.Color.HexStringToColor(palette.color).color;
   }
 
   private processFx(battle: Battle): void {
@@ -1128,11 +1187,11 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     if (this.touchHint && this.session.phase === 'playing') {
-      const bx = 900;
-      const by = 480;
-      g.fillStyle(0x130d21, 0.75).fillCircle(bx, by, 39);
-      g.lineStyle(2, 0xffd166, 0.72).strokeCircle(bx, by, 39);
-      g.lineStyle(1, 0x2a1c37, 0.9).strokeCircle(bx, by, 31);
+      const bx = TOUCH_DASH_X;
+      const by = TOUCH_DASH_Y;
+      g.fillStyle(0x130d21, 0.75).fillCircle(bx, by, TOUCH_DASH_RADIUS);
+      g.lineStyle(2, 0xffd166, 0.72).strokeCircle(bx, by, TOUCH_DASH_RADIUS);
+      g.lineStyle(1, 0x2a1c37, 0.9).strokeCircle(bx, by, TOUCH_DASH_RADIUS - 9);
     }
   }
 

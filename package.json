@@ -1,6 +1,6 @@
 {
   "name": "anomaly-dungeon",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "异象地牢：以冲刺为唯一攻击的像素风 Roguelite。",
   "scripts": {
     "dev": "vite",
